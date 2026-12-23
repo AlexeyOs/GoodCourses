@@ -3,7 +3,7 @@
 - Статус: принято
 - Дата: 2026-11-02
 - Связанный issue: [#65](https://github.com/AlexeyOs/GoodCourses/issues/65)
-- Связанный SDD: [безопасное развёртывание GoodCourses](../specifications/issue-65-production-deployment.md)
+- Связанный SDD: [безопасное развёртывание GoodCourses](../features/issue-65-production-deployment/sdd.md)
 
 ## Контекст
 

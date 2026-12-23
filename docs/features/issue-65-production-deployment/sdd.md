@@ -5,9 +5,9 @@
 - Тип документа: Software Design Description
 - Целевая версия: первый публичный стенд GoodCourses
 - Связанные ADR:
-  - [ADR-0001: платформонезависимый контейнер и Neon PostgreSQL](../adr/0001-production-hosting-and-database.md)
-  - [ADR-0002: версионирование схемы через Flyway](../adr/0002-database-schema-migrations.md)
-  - [ADR-0003: переход с открытых паролей на BCrypt](../adr/0003-password-hashing-migration.md)
+  - [ADR-0001: платформонезависимый контейнер и Neon PostgreSQL](../../adr/0001-production-hosting-and-database.md)
+  - [ADR-0002: версионирование схемы через Flyway](../../adr/0002-database-schema-migrations.md)
+  - [ADR-0003: переход с открытых паролей на BCrypt](../../adr/0003-password-hashing-migration.md)
 
 ## 1. Цель
 

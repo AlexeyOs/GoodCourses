@@ -3,7 +3,7 @@
 - Статус: принято
 - Дата: 2026-11-09
 - Уточняет: [ADR-0001](0001-production-hosting-and-database.md)
-- Связанный SDD: [безопасное развёртывание GoodCourses](../specifications/issue-65-production-deployment.md)
+- Связанный SDD: [безопасное развёртывание GoodCourses](../features/issue-65-production-deployment/sdd.md)
 
 ## Контекст
 

@@ -5,11 +5,11 @@
 - Целевая версия: первый публичный стенд на Koyeb
 - Дата: 2026-11-09
 - Связанные решения:
-  - [ADR-0001: платформонезависимый контейнер и Neon PostgreSQL](../adr/0001-production-hosting-and-database.md)
-  - [ADR-0002: версионирование схемы через Flyway](../adr/0002-database-schema-migrations.md)
-  - [ADR-0003: переход с открытых паролей на BCrypt](../adr/0003-password-hashing-migration.md)
-  - [ADR-0004: Koyeb Free для приложения и Neon Free для PostgreSQL](../adr/0004-koyeb-neon-deployment.md)
-- Базовый SDD: [безопасное развёртывание GoodCourses](issue-65-production-deployment.md)
+  - [ADR-0001: платформонезависимый контейнер и Neon PostgreSQL](../../adr/0001-production-hosting-and-database.md)
+  - [ADR-0002: версионирование схемы через Flyway](../../adr/0002-database-schema-migrations.md)
+  - [ADR-0003: переход с открытых паролей на BCrypt](../../adr/0003-password-hashing-migration.md)
+  - [ADR-0004: Koyeb Free для приложения и Neon Free для PostgreSQL](../../adr/0004-koyeb-neon-deployment.md)
+- Базовый SDD: [безопасное развёртывание GoodCourses](../issue-65-production-deployment/sdd.md)
 
 ## 1. Цель
 

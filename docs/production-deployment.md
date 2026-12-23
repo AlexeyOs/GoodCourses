@@ -1,6 +1,6 @@
 # Production-развёртывание GoodCourses
 
-Документ описывает первый публичный стенд по [issue #65](https://github.com/AlexeyOs/GoodCourses/issues/65). Архитектурные ограничения и критерии безопасности находятся в [SDD](specifications/issue-65-production-deployment.md).
+Документ описывает первый публичный стенд по [issue #65](https://github.com/AlexeyOs/GoodCourses/issues/65). Архитектурные ограничения и критерии безопасности находятся в [SDD](features/issue-65-production-deployment/sdd.md).
 
 ## 1. Предварительные условия
 
