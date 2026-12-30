@@ -125,6 +125,18 @@ if ! grep -Fq 'href="/edit/skills"' <<<"$owner_profile_response"; then
     exit 1
 fi
 
+skill_value='List<T> & Map<K,V>'
+encoded_skill='List&lt;T&gt; &amp; Map&lt;K,V&gt;'
+csrf=$(request -f -b "$cookie" "$base_url/edit/skills" | csrf_token | sed -n '1p')
+test -n "$csrf"
+expect_status 302 -b "$cookie" --data-urlencode "_csrf=$csrf" \
+    --data-urlencode 'items[0].category=Java' --data-urlencode "items[0].value=$skill_value" \
+    "$base_url/edit/skills"
+public_skills=$(request -f "$base_url/smokefixture")
+edit_skills=$(request -f -b "$cookie" "$base_url/edit/skills")
+grep -Fq "<td>$encoded_skill</td>" <<<"$public_skills"
+grep -Fq ">$encoded_skill</textarea>" <<<"$edit_skills"
+
 cookie=/tmp/goodcourses-sign-in.cookie
 csrf=$(request -f -c "$cookie" "$base_url/sign-in" | csrf_token)
 test -n "$csrf"
