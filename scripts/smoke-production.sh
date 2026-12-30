@@ -81,6 +81,8 @@ printf 'Cold start: %ss\n' "$((SECONDS - start))"
 for route in /health/live /health/ready /courses /sign-in /sign-up /static/js/jquery.js; do
     expect_status 200 "$base_url$route"
 done
+expect_status 404 "$base_url/fbLogin"
+expect_status 404 "$base_url/fromFb"
 legacy_columns=$(docker exec "$db" psql -Atq -v ON_ERROR_STOP=1 -U postgres -d goodcourses -c "
     SELECT count(*) FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'profile'
