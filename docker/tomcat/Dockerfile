@@ -8,10 +8,10 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp "-P${BUILD_PROFILE}" clean package -DskipTests \
     && grep -Fxq "configProfile=${BUILD_PROFILE}" target/classes/application.properties
 
-FROM tomcat:11.0-jre21-temurin-noble@sha256:29383617e4ad5fb3724b9c198b1622cb5034d29d9d4d65e00ec817be59d07529
+FROM tomcat:11.0-jre21-temurin-noble@sha256:3cf4031a9642b768c6e3ddfb71fbb9f64c2d42dbd7f3e5e8d06e335897223dec
 
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends curl \
+    && apt-get install --yes --no-install-recommends curl login passwd \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/tomcat/webapps/* \
     && groupadd --system tomcat-app \
