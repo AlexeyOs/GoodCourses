@@ -2,7 +2,6 @@ package net.os.goodcourses.entity;
 
 import java.io.Serializable;
 import java.sql.Timestamp;
-import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.persistence.*;
@@ -11,6 +10,7 @@ import jakarta.persistence.*;
  *
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "profile")
 public class Profile extends AbstractEntity<Long> implements Serializable {
 	private static final long serialVersionUID = 1L;
@@ -61,6 +61,13 @@ public class Profile extends AbstractEntity<Long> implements Serializable {
 	@Column(name = "password_state", nullable = false, length = 20)
 	private PasswordState passwordState;
 
+	@Column(name = "session_version", nullable = false, insertable = false, updatable = false)
+	private long sessionVersion;
+
+	public long getSessionVersion() {
+		return sessionVersion;
+	}
+
 	@Column(nullable = false)
 	private boolean completed;
 
@@ -72,20 +79,6 @@ public class Profile extends AbstractEntity<Long> implements Serializable {
 	private List<Skill> skills;
 
 
-
-    @ManyToMany(cascade = CascadeType.ALL)
-    @JoinTable(name = "course_profile",
-            joinColumns = @JoinColumn(name = "profile_id"),
-            inverseJoinColumns = @JoinColumn(name = "course_id"))
-	private List<Course> courses = new ArrayList<>();
-
-    public List<Course> getCourses() {
-        return courses;
-    }
-
-	public void setCourses(List<Course> courses) {
-		this.courses = courses;
-	}
 
 	public Profile() {
 	}

@@ -144,6 +144,8 @@ public class JPAConfig {
         Properties properties = new Properties();
         properties.put("hibernate.dialect", environment.getRequiredProperty("hibernate.dialect"));
         properties.put("jakarta.persistence.validation.mode", "none");
+        // Allow Spring to set and restore isolation for the public course snapshot.
+        properties.put("hibernate.connection.handling_mode", "DELAYED_ACQUISITION_AND_HOLD");
         return properties;
     }
 

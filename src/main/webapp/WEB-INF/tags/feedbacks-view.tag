@@ -4,7 +4,7 @@
 <div class="card">
     <div class="card-header">Отзывы</div>
     <div class="card-body">
-        <br/>
+        <c:if test="${empty feedbacks}"><p>Опубликованных отзывов на этой странице пока нет.</p></c:if>
         <c:forEach var="feedback" items="${feedbacks}">
             <table class="table table-bordered">
                 <tbody>
@@ -23,5 +23,11 @@
                 </tbody>
             </table>
         </c:forEach>
+        <c:if test="${reviewPage.totalPages > 1}">
+            <nav aria-label="Отзывы о курсе">
+                <c:if test="${not reviewPage.first}"><a href="?page=${reviewPage.number - 1}">Предыдущие отзывы</a></c:if>
+                <c:if test="${not reviewPage.last}"><a href="?page=${reviewPage.number + 1}">Следующие отзывы</a></c:if>
+            </nav>
+        </c:if>
     </div>
 </div>

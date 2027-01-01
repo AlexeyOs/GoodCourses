@@ -22,7 +22,7 @@
 					<td><c:out value="${course.subjectOfStudy}" /></td>
 				</tr>
 				<tr>
-					<td>Сслыка на курс: </td>
+					<td>Ссылка на курс: </td>
 					<td>
 						<c:choose>
 							<c:when test="${fn:startsWith(course.link, 'https://') or fn:startsWith(course.link, 'http://')}">
@@ -35,5 +35,4 @@
 				</tbody>
 			</table>
 		</div>
-	</div>
 </div>

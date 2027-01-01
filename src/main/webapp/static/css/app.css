@@ -169,3 +169,18 @@
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+.account-menu {
+    position: relative;
+}
+
+.account-menu summary {
+    cursor: pointer;
+}
+
+.account-links {
+    position: absolute;
+    right: 0;
+    z-index: 1000;
+    padding: .5rem 0;
+    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12);
+}

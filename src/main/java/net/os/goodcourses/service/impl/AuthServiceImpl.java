@@ -8,6 +8,7 @@ import net.os.goodcourses.service.AuthService;
 import net.os.goodcourses.service.EditProfileService;
 import net.os.goodcourses.service.FindProfileService;
 import net.os.goodcourses.service.NotificationManagerService;
+import net.os.goodcourses.service.SessionCredentials;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
     private final EditProfileService editProfileService;
     private final NotificationManagerService notificationManagerService;
     private final ProfileRestoreRepository profileRestoreRepository;
+    private final SessionCredentials sessions;
     private final String appHost;
     private final long tokenTtlMinutes;
 
@@ -39,12 +41,14 @@ public class AuthServiceImpl implements AuthService {
                            EditProfileService editProfileService,
                            NotificationManagerService notificationManagerService,
                            ProfileRestoreRepository profileRestoreRepository,
+                           SessionCredentials sessions,
                            @Value("${app.host}") String appHost,
                            @Value("${password.recovery.ttl.minutes:30}") long tokenTtlMinutes) {
         this.findProfileService = findProfileService;
         this.editProfileService = editProfileService;
         this.notificationManagerService = notificationManagerService;
         this.profileRestoreRepository = profileRestoreRepository;
+        this.sessions = sessions;
         this.appHost = removeTrailingSlash(appHost);
         if (tokenTtlMinutes <= 0) {
             throw new IllegalArgumentException("Password recovery token TTL must be positive");
@@ -94,6 +98,7 @@ public class AuthServiceImpl implements AuthService {
             return false;
         }
         editProfileService.updatePassword(profile, password);
+        sessions.revoke(profileId, profile.getUid());
         profileRestoreRepository.delete(restore);
         notificationManagerService.sendPasswordChanged(profile);
         return true;

@@ -1,6 +1,7 @@
 package net.os.goodcourses.controller;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpSession;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,12 +16,15 @@ import net.os.goodcourses.form.SkillForm;
 import net.os.goodcourses.form.AboutMeForm;
 import net.os.goodcourses.model.CurrentProfile;
 import net.os.goodcourses.service.EditProfileService;
+import net.os.goodcourses.service.ProfileCourses;
+import net.os.goodcourses.service.ProfileCourses.Snapshot;
 import net.os.goodcourses.util.SecurityUtil;
 
 import java.util.Optional;
-import java.util.List;
-import java.util.HashSet;
-import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.web.util.WebUtils;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
@@ -28,6 +32,11 @@ public class EditProfileController {
 
 	@Autowired
 	private EditProfileService editProfileService;
+
+	@Autowired
+	private ProfileCourses profileCourses;
+
+	private static final String COURSE_FORMS = "profileCourseForms";
 
 	@RequestMapping(value = "/edit", method = RequestMethod.GET)
 	public String getEditProfile() {
@@ -72,18 +81,38 @@ public class EditProfileController {
 	}
 
 	@RequestMapping(value = "/edit/courses", method = RequestMethod.GET)
-	public String getEditCourses(Model model) {
-		long profileId = SecurityUtil.getCurrentIdProfile();
-		model.addAttribute("courses", editProfileService.listAvailableCourses());
-		model.addAttribute("selectedCourseIds", new HashSet<>(editProfileService.listCourses(profileId)
-				.stream().map(course -> course.getId()).collect(Collectors.toList())));
+	public String getEditCourses(Model model, HttpSession session) {
+		ProfileCourses.Form form = profileCourses.form(SecurityUtil.getCurrentIdProfile());
+		String key = UUID.randomUUID().toString();
+		synchronized (WebUtils.getSessionMutex(session)) {
+			LinkedHashMap<String, Snapshot> forms = courseForms(session);
+			forms.put(key, form.snapshot());
+			if (forms.size() > 10) {
+				forms.remove(forms.keySet().iterator().next());
+			}
+			session.setAttribute(COURSE_FORMS, forms);
+		}
+		model.addAttribute("courses", form.courses());
+		model.addAttribute("selections", form.snapshot().selections());
+		model.addAttribute("selectionKey", key);
 		return "edit/courses";
 	}
 
 	@RequestMapping(value = "/edit/courses", method = RequestMethod.POST)
-	public String saveEditCourses(@RequestParam(value = "courseIds", required = false) List<Long> courseIds) {
-		editProfileService.updateCourses(SecurityUtil.getCurrentIdProfile(), courseIds);
+	public String saveEditCourses(@RequestParam(value = "courseIds", required = false) Set<Long> ids,
+			@RequestParam(value = "selectionKey", defaultValue = "") String key, HttpSession session) {
+		Snapshot snapshot;
+		synchronized (WebUtils.getSessionMutex(session)) {
+			snapshot = courseForms(session).get(key);
+		}
+		profileCourses.save(SecurityUtil.getCurrentIdProfile(), snapshot, ids == null ? Set.of() : ids);
 		return "redirect:/my-profile";
+	}
+
+	@SuppressWarnings("unchecked")
+	private LinkedHashMap<String, Snapshot> courseForms(HttpSession session) {
+		var forms = (LinkedHashMap<String, Snapshot>) session.getAttribute(COURSE_FORMS);
+		return forms == null ? new LinkedHashMap<>() : forms;
 	}
 
 	@RequestMapping(value = "/my-profile")

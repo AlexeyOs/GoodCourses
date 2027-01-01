@@ -7,6 +7,7 @@
         <i class="fa fa-comments"></i> Мои отзывы
     </div>
     <div class="card-body">
+        <c:if test="${feedbackSubmitted}"><p class="alert alert-success" role="status">Отзыв отправлен на модерацию.</p></c:if>
         <c:choose>
             <c:when test="${empty reviews.content}">
                 <div class="text-center my-reviews-empty">
@@ -24,6 +25,11 @@
                         </div>
                         <div class="card-body">
                             <dl class="row mb-3">
+                                <dt class="col-sm-3">Статус</dt>
+                                <dd class="col-sm-9"><c:out value="${review.moderationStatus.label}"/></dd>
+                                <c:if test="${not empty review.decisionReason}">
+                                    <dt class="col-sm-3">Причина</dt><dd class="col-sm-9"><c:out value="${review.decisionReason}"/></dd>
+                                </c:if>
                                 <dt class="col-sm-3">Платформа</dt>
                                 <dd class="col-sm-9"><c:out value="${review.course.platform}" /></dd>
                                 <dt class="col-sm-3">Автор курса</dt>
@@ -31,7 +37,7 @@
                                 <dt class="col-sm-3">Оценка</dt>
                                 <dd class="col-sm-9">
                                     <c:choose>
-                                        <c:when test="${not empty review.rating}"><c:out value="${review.rating}" /> из 5</c:when>
+                                        <c:when test="${not empty review.proposedRevision.rating}"><c:out value="${review.proposedRevision.rating}" /> из 5</c:when>
                                         <c:otherwise>Без оценки</c:otherwise>
                                     </c:choose>
                                 </dd>
@@ -42,14 +48,23 @@
                                     <dd class="col-sm-9"><fmt:formatDate value="${review.lastUpdate}" pattern="dd.MM.yyyy HH:mm" /></dd>
                                 </c:if>
                             </dl>
-                            <div class="my-review-text"><c:out value="${review.description}" /></div>
+                            <div class="my-review-text"><c:out value="${review.proposedRevision.description}" /></div>
+                            <c:if test="${not empty review.publishedRevision and review.publishedRevision.id ne review.proposedRevision.id}">
+                                <h6>Одобренная редакция</h6>
+                                <p><c:out value="${review.publishedRevision.description}"/></p>
+                                <p>Оценка: <c:out value="${review.publishedRevision.rating}" default="Без оценки"/></p>
+                            </c:if>
+                            <c:if test="${not review.course.published}"><p>Курс скрыт из каталога.</p></c:if>
                             <div class="my-review-actions">
-                                <a class="btn btn-outline-primary" href="${pageContext.request.contextPath}/course/${review.course.id}">Перейти к курсу</a>
+                                <c:if test="${review.course.published}"><a class="btn btn-outline-primary" href="${pageContext.request.contextPath}/course/${review.course.id}">Перейти к курсу</a></c:if>
                                 <a class="btn btn-primary" href="${pageContext.request.contextPath}/my-reviews/${review.id}/edit">Редактировать</a>
-                                <form class="d-inline" action="${pageContext.request.contextPath}/my-reviews/${review.id}/delete" method="post" onsubmit="return confirm('Удалить этот отзыв?');">
+                                <details><summary>Удалить отзыв</summary>
+                                <p>Все редакции будут удалены. Опубликованная оценка исчезнет из рейтинга.</p>
+                                <form class="d-inline" action="${pageContext.request.contextPath}/my-reviews/${review.id}/delete" method="post">
+                                    <input type="hidden" name="expectedVersion" value="${review.version}" />
                                     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
-                                    <button class="btn btn-danger" type="submit">Удалить</button>
-                                </form>
+                                    <button class="btn btn-danger" type="submit">Подтвердить удаление</button>
+                                </form></details>
                             </div>
                         </div>
                     </article>

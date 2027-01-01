@@ -8,13 +8,14 @@
 		<hr />
 		<form action="${pageContext.request.contextPath}/edit/courses" method="post">
 			<input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
+			<input type="hidden" name="selectionKey" value="<c:out value='${selectionKey}'/>" />
 			<c:if test="${empty courses}">
 				<p>Доступных курсов пока нет.</p>
 			</c:if>
 			<c:forEach var="course" items="${courses}">
 				<div class="form-check" style="margin-bottom: 12px;">
 					<label>
-						<input type="checkbox" name="courseIds" value="${course.id}" ${selectedCourseIds.contains(course.id) ? 'checked="checked"' : ''}>
+						<input type="checkbox" name="courseIds" value="${course.id}" ${selections[course.id] ? 'checked="checked"' : ''}>
 						<strong><c:out value="${course.subjectOfStudy}" /></strong> — <c:out value="${course.platform}" /><c:if test="${not empty course.author}">, <c:out value="${course.author}" /></c:if>
 					</label>
 				</div>

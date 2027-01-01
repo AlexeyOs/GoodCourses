@@ -1,99 +1,84 @@
 package net.os.goodcourses.entity;
 
-
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Size;
-import java.io.Serializable;
 import java.sql.Timestamp;
-
-import jakarta.validation.constraints.NotBlank;
+import java.time.Instant;
 
 @Entity
-@Table(name = "feedback", uniqueConstraints = @UniqueConstraint(
-        name = "uq_feedback_course_profile",
-        columnNames = {"course_id", "profile_id"}))
-public class FeedBack extends AbstractEntity<Long> implements Serializable, ProfileEntity {
-    private static final long serialVersionUID = 1L;
-
+@Table(name = "feedback")
+public class FeedBack extends AbstractEntity<Long> {
     @Id
-    @SequenceGenerator(name = "FEEDBACK_ID_GENERATOR", sequenceName = "FEEDBACK_SEQ", allocationSize=1)
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "FEEDBACK_ID_GENERATOR")
-    @Column(unique = true, nullable = false)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "profile_id", nullable = false)
-    private Profile profile;
+    @Column(name = "profile_id", nullable = false)
+    private long profileId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "course_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "course_id")
     private Course course;
 
-    @Column(nullable = false, length = 2147483647)
-    @NotBlank
-    @Size(max = 2000)
-    private String description;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "proposed_revision_id")
+    private FeedbackRevision proposedRevision;
 
-    @Column(name = "rating")
-    private Integer rating;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "published_revision_id")
+    private FeedbackRevision publishedRevision;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "moderation_status", nullable = false)
+    private ModerationStatus moderationStatus;
+
+    @Version
+    private long version;
+    @Column(name = "decision_reason")
+    private String decisionReason;
     @Column(name = "start_date", nullable = false)
     private Timestamp startDate;
-
     @Column(name = "last_update")
     private Timestamp lastUpdate;
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
 
-    @Override
-    public Long getId() {
-        return id;
+    public void submit(FeedbackRevision revision, Instant now) {
+        proposedRevision = revision;
+        submittedAt = now;
+        lastUpdate = Timestamp.from(now);
+        moderationStatus = ModerationStatus.PENDING;
+        decisionReason = null;
+    }
+
+    public void publish(FeedbackRevision revision, boolean edited, Instant now) {
+        proposedRevision = revision;
+        publishedRevision = revision;
+        if (edited) {
+            lastUpdate = Timestamp.from(now);
+        }
+        moderationStatus = ModerationStatus.PUBLISHED;
+        decisionReason = null;
+    }
+
+    public void returnForChanges(String reason) {
+        moderationStatus = ModerationStatus.CHANGES_REQUESTED;
+        decisionReason = reason;
+    }
+
+    public void unpublish(String reason) {
+        moderationStatus = ModerationStatus.UNPUBLISHED;
+        publishedRevision = null;
+        decisionReason = reason;
     }
 
     @Override
-    public void setProfile(Profile profile) {
-        this.profile = profile;
-    }
-
-    public void setCourse(Course course) {
-        this.course = course;
-    }
-
-    public Profile getProfile() {
-        return profile;
-    }
-
-    public Course getCourse() {
-        return course;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    public Integer getRating() {
-        return rating;
-    }
-
-    public void setRating(Integer rating) {
-        this.rating = rating;
-    }
-
-    public Timestamp getStartDate() {
-        return startDate;
-    }
-
-    public void setStartDate(Timestamp startDate) {
-        this.startDate = startDate;
-    }
-
-    public Timestamp getLastUpdate() {
-        return lastUpdate;
-    }
-
-    public void setLastUpdate(Timestamp lastUpdate) {
-        this.lastUpdate = lastUpdate;
-    }
+    public Long getId() { return id; }
+    public long getProfileId() { return profileId; }
+    public Course getCourse() { return course; }
+    public FeedbackRevision getProposedRevision() { return proposedRevision; }
+    public FeedbackRevision getPublishedRevision() { return publishedRevision; }
+    public ModerationStatus getModerationStatus() { return moderationStatus; }
+    public long getVersion() { return version; }
+    public String getDecisionReason() { return decisionReason; }
+    public Timestamp getStartDate() { return startDate; }
+    public Timestamp getSubmissionDate() { return submittedAt == null ? null : Timestamp.from(submittedAt); }
+    public Timestamp getLastUpdate() { return lastUpdate; }
 }

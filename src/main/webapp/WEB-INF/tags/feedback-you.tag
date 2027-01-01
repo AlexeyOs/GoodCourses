@@ -6,6 +6,8 @@
 <security:authorize access= "hasAuthority('USER')" var= "isUSer"/>
 
 <c:if test= "${isUSer}">
+    <c:if test="${feedbackSubmitted}"><p class="alert alert-success" role="status">Отзыв отправлен на модерацию.</p></c:if>
+    <c:if test="${editFeedback}"><p>Вы оставили отзыв на этот курс. <a href="${pageContext.request.contextPath}/my-reviews">Мои отзывы</a></p></c:if>
     <c:if test = "${editFeedback == false}">
         <div class="card">
             <div class="card-header">Ваш отзыв</div>
@@ -32,7 +34,7 @@
                         <form:textarea path="description" cssClass="form-control" rows="6" maxlength="2000" required="required" />
                         <form:errors path="description" cssClass="text-danger" element="div" />
                     </div>
-                    <p><input type="submit" class="btn btn-primary" value="Сохранить" /></p>
+                    <p><input type="submit" class="btn btn-primary" value="Отправить на модерацию" /></p>
                 </form:form>
             </div>
         </div>

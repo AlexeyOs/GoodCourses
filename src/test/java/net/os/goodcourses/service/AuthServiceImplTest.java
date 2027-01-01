@@ -37,6 +37,7 @@ public class AuthServiceImplTest {
     @Mock private EditProfileService editProfileService;
     @Mock private NotificationManagerService notificationManagerService;
     @Mock private ProfileRestoreRepository profileRestoreRepository;
+    @Mock private SessionCredentials sessions;
 
     private AuthServiceImpl authService;
     private Profile profile;
@@ -44,7 +45,7 @@ public class AuthServiceImplTest {
     @BeforeEach
     public void setUp() {
         authService = new AuthServiceImpl(findProfileService, editProfileService,
-                notificationManagerService, profileRestoreRepository,
+                notificationManagerService, profileRestoreRepository, sessions,
                 "https://courses.example/", 30);
         profile = new Profile();
         profile.setId(PROFILE_ID);
@@ -127,6 +128,7 @@ public class AuthServiceImplTest {
 
         verify(editProfileService).updatePassword(profile, "Changed-123");
         verify(profileRestoreRepository).delete(restore);
+        verify(sessions).revoke(PROFILE_ID, "alex");
         verify(notificationManagerService).sendPasswordChanged(profile);
     }
 
@@ -139,6 +141,7 @@ public class AuthServiceImplTest {
 
         verify(editProfileService, never()).updatePassword(any(Profile.class), any(String.class));
         verify(profileRestoreRepository, never()).delete(any(ProfileRestore.class));
+        org.mockito.Mockito.verifyNoInteractions(sessions);
     }
 
     private ProfileRestore restore(String tokenHash, Instant expiresAt) {

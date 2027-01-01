@@ -47,4 +47,16 @@ public class FeedbackForm implements Serializable {
     public void setRating(Integer rating) {
         this.rating = rating;
     }
+
+    public void validateContent() {
+        if (description == null || description.isBlank()) {
+            throw new IllegalArgumentException("Введите текст отзыва");
+        }
+        if (description.length() > 2000) {
+            throw new IllegalArgumentException("Отзыв не должен превышать 2000 символов");
+        }
+        if (rating == null || rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Оценка должна быть от 1 до 5");
+        }
+    }
 }

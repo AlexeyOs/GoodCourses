@@ -3,6 +3,16 @@ package net.os.goodcourses.auth;
 import net.os.goodcourses.configuration.SecurityConfig;
 import net.os.goodcourses.entity.Profile;
 import net.os.goodcourses.model.CurrentProfile;
+import net.os.goodcourses.controller.AdminPasswordController;
+import net.os.goodcourses.service.AdminAccess;
+import net.os.goodcourses.service.SessionCredentials;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.RememberMeAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,14 +31,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
-import javax.sql.DataSource;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
@@ -37,11 +43,15 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 @ExtendWith(SpringExtension.class)
 @WebAppConfiguration
@@ -52,12 +62,14 @@ public class SignInSecurityTest {
     @Autowired private WebApplicationContext context;
     @Autowired private UserDetailsService userDetailsService;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private SessionCredentials sessions;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     public void setUp() {
         reset(userDetailsService);
+        reset(sessions);
         mockMvc = webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
@@ -125,6 +137,55 @@ public class SignInSecurityTest {
         assertTrue(passwordEncoder.encode("Secret-123").startsWith("$2a$12$"));
     }
 
+    @Test
+    public void moderationRequiresLoginAndAssignment() throws Exception {
+        mockMvc.perform(get("/admin/reviews")).andExpect(redirectedUrl("/sign-in"));
+        CurrentProfile ordinary = new CurrentProfile(profile(7, "owner", "unused"));
+        when(sessions.isCurrent(ordinary)).thenReturn(true);
+        Authentication auth = new RememberMeAuthenticationToken("test", ordinary, ordinary.getAuthorities());
+        mockMvc.perform(get("/admin/reviews").with(authentication(auth))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/confirm-password").with(authentication(auth))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void rememberedModeratorConfirmsOnlyOwnPasswordAndRotatesSession() throws Exception {
+        CurrentProfile admin = new CurrentProfile(profile(5, "alex", passwordEncoder.encode("Secret-123")));
+        when(sessions.isCurrent(admin)).thenReturn(true);
+        when(sessions.lockCurrent(admin)).thenReturn(true);
+        when(userDetailsService.loadUserByUsername("alex")).thenReturn(admin);
+        Authentication remembered = new RememberMeAuthenticationToken("test", admin, admin.getAuthorities());
+        MockHttpSession session = new MockHttpSession();
+        String initialId = session.getId();
+        mockMvc.perform(get("/admin/reviews/42").session(session).with(authentication(remembered)))
+                .andExpect(redirectedUrl("/admin/confirm-password"));
+        mockMvc.perform(post("/admin/confirm-password").session(session).with(authentication(remembered)).with(csrf())
+                .param("password", "wrong")).andExpect(model().attribute("passwordError", true));
+        mockMvc.perform(post("/admin/confirm-password").session(session).with(authentication(remembered)).with(csrf())
+                .param("password", "Secret-123")).andExpect(redirectedUrl("/admin/reviews/42"));
+        assertNotEquals(initialId, session.getId());
+        mockMvc.perform(get("/admin/reviews/42").session(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    public void rememberedModeratorCannotReplayDecisionAndResetInvalidatesPasswordSession() throws Exception {
+        CurrentProfile admin = new CurrentProfile(profile(5, "alex", "unused"));
+        Authentication remembered = new RememberMeAuthenticationToken("test", admin, admin.getAuthorities());
+        when(sessions.isCurrent(admin)).thenReturn(true);
+        mockMvc.perform(post("/admin/reviews/42/publish").with(authentication(remembered)).with(csrf()))
+                .andExpect(redirectedUrl("/admin/confirm-password"));
+        mockMvc.perform(post("/admin/reviews/42/publish").with(authentication(remembered)))
+                .andExpect(status().isForbidden());
+        when(sessions.isCurrent(admin)).thenReturn(false);
+        Authentication old = UsernamePasswordAuthenticationToken.authenticated(admin, null, admin.getAuthorities());
+        MockHttpSession oldSession = new MockHttpSession();
+        oldSession.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(old));
+        mockMvc.perform(get("/admin/reviews/42").session(oldSession))
+                .andExpect(redirectedUrl("/sign-in"))
+                .andExpect(cookie().maxAge("remember-me", 0));
+        assertTrue(oldSession.isInvalid());
+    }
+
     private Profile profile(long id, String uid, String password) {
         Profile profile = new Profile();
         profile.setId(id);
@@ -139,19 +200,23 @@ public class SignInSecurityTest {
     @EnableWebMvc
     @Import(SecurityConfig.class)
     static class TestConfiguration {
-        @Bean
-        UserDetailsService userDetailsService() {
-            return org.mockito.Mockito.mock(UserDetailsService.class);
+        @Bean SessionCredentials sessions() {
+            SessionCredentials sessions = mock(SessionCredentials.class);
+            when(sessions.exists(5L)).thenReturn(true);
+            return sessions;
+        }
+
+        @Bean AdminAccess adminAccess(SessionCredentials sessions, UserDetailsService users, PasswordEncoder encoder) {
+            return new AdminAccess("5", sessions, users, encoder);
+        }
+
+        @Bean AdminPasswordController adminPasswordController(AdminAccess access, SecurityContextRepository contexts) {
+            return new AdminPasswordController(access, contexts);
         }
 
         @Bean
-        DataSource dataSource() throws SQLException {
-            DataSource dataSource = org.mockito.Mockito.mock(DataSource.class);
-            Connection connection = org.mockito.Mockito.mock(Connection.class);
-            PreparedStatement statement = org.mockito.Mockito.mock(PreparedStatement.class);
-            when(dataSource.getConnection()).thenReturn(connection);
-            when(connection.prepareStatement(org.mockito.ArgumentMatchers.anyString())).thenReturn(statement);
-            return dataSource;
+        UserDetailsService userDetailsService() {
+            return mock(UserDetailsService.class);
         }
 
         @Bean
@@ -165,6 +230,11 @@ public class SignInSecurityTest {
         @GetMapping("/my-profile")
         String profile() {
             return "profile";
+        }
+
+        @GetMapping("/admin/reviews/42")
+        String review() {
+            return "review";
         }
     }
 }

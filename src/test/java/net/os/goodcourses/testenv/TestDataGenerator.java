@@ -92,7 +92,7 @@ public class TestDataGenerator {
 	}
 
 	private static final Random r = new Random();
-	private static int idProfile = 0;
+	private static long idProfile;
 
 	public static void main(String[] args) throws Exception {
 		clearMedia();
@@ -135,14 +135,6 @@ public class TestDataGenerator {
 		Statement st = c.createStatement();
 		st.executeUpdate("delete from profile");
 		st.executeUpdate("delete from skill_category");
-		st.executeQuery("select setval('profile_seq', 1, false)");
-		st.executeQuery("select setval('hobby_seq', 1, false)");
-		st.executeQuery("select setval('certificate_seq', 1, false)");
-		st.executeQuery("select setval('education_seq', 1, false)");
-		st.executeQuery("select setval('language_seq', 1, false)");
-		st.executeQuery("select setval('practic_seq', 1, false)");
-		st.executeQuery("select setval('skill_seq', 1, false)");
-		st.executeQuery("select setval('course_seq', 1, false)");
 		System.out.println("Db cleared");
 	}
 
@@ -194,15 +186,21 @@ public class TestDataGenerator {
 		ps.close();
 	}
 
-	private static void insertFeedBack(Connection c) throws SQLException{
-		PreparedStatement ps = c.prepareStatement("insert into feedback values (nextval('feedback_seq'),?,?,?,?,?)");
-		ps.setLong(1, idProfile);
-		ps.setLong(2, 1);
-		ps.setString(3,"Good course");
-		ps.setInt(4,4);
-		ps.setTimestamp(5, new Timestamp(System.currentTimeMillis()));
-		ps.executeUpdate();
-		ps.close();
+	private static void insertFeedBack(Connection c) throws SQLException {
+		try (PreparedStatement ps = c.prepareStatement("""
+				with parent as (
+				    insert into feedback (course_id, profile_id, start_date, submitted_at, proposed_revision_id)
+				    select id, ?, current_timestamp, current_timestamp, nextval('feedback_revision_seq')
+				    from course where moderation_status = 'PUBLISHED' order by id limit 1
+				    returning id, profile_id, proposed_revision_id
+				)
+				insert into feedback_revision (id, feedback_id, source, editor_id, created_at, description, rating)
+				select proposed_revision_id, id, 'AUTHOR', profile_id, current_timestamp, 'Good course', 4
+				from parent
+				""")) {
+			ps.setLong(1, idProfile);
+			ps.executeUpdate();
+		}
 	}
 
 	private static Date randomFinishEducation() {
@@ -216,21 +214,22 @@ public class TestDataGenerator {
 	private static void insertCourses(Connection c) throws SQLException {
 		if (r.nextBoolean()) {
 			if(!platforms.isEmpty() &&  !authors.isEmpty() && !subjectOfStudy.isEmpty()) {
-			PreparedStatement ps = c.prepareStatement("insert into course values (nextval('course_seq'),?,?,?,?,?,?,?,?)");
+			PreparedStatement ps = c.prepareStatement("""
+					insert into course (platform, author, description, subject_of_study, link, finish_date, moderation_status)
+					values (?, ?, ?, ?, ?, ?, 'PUBLISHED')
+					""");
 			//TODO переделать обработку массива с списком платформ
 				ps.setString(1, platforms.remove(0));
 				ps.setString(2, authors.remove(0));
 				ps.setString(3, "Test data");
-				ps.setBoolean(4, true);
-				ps.setString(5, subjectOfStudy.remove(0));
-				ps.setString(6, links.remove(0));
+				ps.setString(4, subjectOfStudy.remove(0));
+				ps.setString(5, links.remove(0));
 				Date finish = randomFinishEducation();
 				if (finish.getTime() > System.currentTimeMillis()) {
-					ps.setNull(7, Types.DATE);
+					ps.setNull(6, Types.DATE);
 				} else {
-					ps.setDate(7, finish);
+					ps.setDate(6, finish);
 				}
-				ps.setInt(8, 1);
 				ps.executeUpdate();
 				ps.close();
 			}
@@ -250,7 +249,7 @@ public class TestDataGenerator {
 		PreparedStatement ps = c.prepareStatement("insert into profile "
 				+ "(id, uid, first_name, last_name, email, country, city, objective, summary, large_photo, "
 				+ "small_photo, info, password, completed, created, password_state) "
-				+ "values (nextval('profile_seq'),?,?,?,?,?,?,?,?,?,?,?,?,true,?,'ACTIVE')");
+				+ "values (nextval('profile_seq'),?,?,?,?,?,?,?,?,?,?,?,?,true,?,'ACTIVE') returning id");
 		ps.setString(1, (profile.firstName + "-" + profile.lastName).toLowerCase());
 		ps.setString(2, profile.firstName);
 		ps.setString(3, profile.lastName);
@@ -281,9 +280,11 @@ public class TestDataGenerator {
 		ps.setString(12, PASSWORD_HASH);
 		ps.setTimestamp(13, new Timestamp(System.currentTimeMillis()));
 
-		ps.executeUpdate();
+		try (var inserted = ps.executeQuery()) {
+			inserted.next();
+			idProfile = inserted.getLong(1);
+		}
 		ps.close();
-		idProfile++;
 	}
 
 	private static void insertSkillCategories(Connection c) throws SQLException {
