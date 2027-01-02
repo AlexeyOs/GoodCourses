@@ -1,6 +1,5 @@
 <%@ tag pageEncoding="UTF-8" trimDirectiveWhitespaces="true"%>
 <%@ taglib prefix="c" uri="jakarta.tags.core"%>
-<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
 <div class="card">
 	<div class="card-header">
@@ -11,9 +10,9 @@
 			</a>
 		</c:if>
 	</div>
-	<c:if test="${fn:length(profile.courses) > 0}">
+	<c:if test="${not empty profileCourses}">
 		<div class="card-body">
-			<c:forEach var="course" items="${profile.courses}">
+			<c:forEach var="course" items="${profileCourses}">
 			<div class="timeline-heading">
 				<h4 class="timeline-title"><a href="${pageContext.request.contextPath}/course/${course.id}"><c:out value="${course.subjectOfStudy}" /></a></h4>
 				<p><c:out value="${course.platform}" /><c:if test="${not empty course.author}"> — <c:out value="${course.author}" /></c:if></p>
@@ -23,5 +22,8 @@
 			</div>
 			</c:forEach>
 		</div>
+	</c:if>
+	<c:if test="${empty profileCourses}">
+		<p class="card-body mb-0">В профиле пока нет опубликованных курсов.</p>
 	</c:if>
 </div>

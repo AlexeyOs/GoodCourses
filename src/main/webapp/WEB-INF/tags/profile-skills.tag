@@ -28,8 +28,8 @@
 			</tr>
 			<c:forEach var="skill" items="${profile.skills}">
 			<tr>
-				<td>${skill.category}</td>
-				<td>${skill.value}</td>
+				<td><c:out value="${skill.category}" /></td>
+				<td><c:out value="${skill.value}" /></td>
 			</tr>
 			</c:forEach>
 			</tbody>

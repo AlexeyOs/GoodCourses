@@ -2,372 +2,194 @@ package net.os.goodcourses.service;
 
 import net.os.goodcourses.entity.Course;
 import net.os.goodcourses.entity.FeedBack;
-import net.os.goodcourses.entity.Profile;
+import net.os.goodcourses.entity.FeedbackRevision;
+import net.os.goodcourses.entity.ModerationStatus;
 import net.os.goodcourses.exception.DuplicateFeedbackException;
+import net.os.goodcourses.exception.ModerationConflictException;
 import net.os.goodcourses.exception.ResourceNotFoundException;
 import net.os.goodcourses.form.FeedbackForm;
+import net.os.goodcourses.model.CurrentProfile;
+import net.os.goodcourses.repository.projection.CourseRatingProjection;
+import net.os.goodcourses.repository.projection.PublicCourseHeader;
 import net.os.goodcourses.repository.storage.CourseRepository;
 import net.os.goodcourses.repository.storage.FeedBackRepository;
-import net.os.goodcourses.repository.storage.ProfileRepository;
-import net.os.goodcourses.repository.projection.CourseRatingProjection;
 import net.os.goodcourses.service.impl.FeedbackServiceImpl;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import java.sql.Timestamp;
-import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class FeedbackServiceImplTest {
+class FeedbackServiceImplTest {
+    private static final long OWNER = 10, COURSE = 20, REVIEW = 30, REVISION = 40;
+    private static final PageRequest PAGE = PageRequest.of(0, 10);
+    @Mock FeedBackRepository reviews;
+    @Mock CourseRepository courses;
+    private FeedbackService service;
 
-    private static final long PROFILE_ID = 10L;
-    private static final long OTHER_PROFILE_ID = 11L;
-    private static final long COURSE_ID = 20L;
-    private static final long FEEDBACK_ID = 30L;
-
-    @Mock
-    private FeedBackRepository feedBackRepository;
-
-    @Mock
-    private CourseRepository courseRepository;
-
-    @Mock
-    private ProfileRepository profileRepository;
-
-    private FeedbackServiceImpl feedbackService;
-    private Profile profile;
-    private Course course;
-
-    @BeforeEach
-    public void setUp() {
-        feedbackService = new FeedbackServiceImpl(
-                feedBackRepository,
-                courseRepository,
-                profileRepository);
-        profile = new Profile();
-        profile.setId(PROFILE_ID);
-        course = new Course();
-        course.setId(COURSE_ID);
+    @BeforeEach void setUp() {
+        service = new FeedbackServiceImpl(reviews, courses);
     }
 
-    @Test
-    public void shouldDelegateMyReviewsQueryToRepository() {
-        Pageable pageable = PageRequest.of(1, 10);
-        Page<FeedBack> expected = new PageImpl<>(Collections.singletonList(new FeedBack()));
-        when(feedBackRepository.findAllByProfileIdOrderByStartDateDesc(PROFILE_ID, pageable))
-                .thenReturn(expected);
-
-        Page<FeedBack> actual = feedbackService.findMyReviews(PROFILE_ID, pageable);
-
-        assertSame(expected, actual);
-        verify(feedBackRepository).findAllByProfileIdOrderByStartDateDesc(PROFILE_ID, pageable);
+    @AfterEach void logout() {
+        SecurityContextHolder.clearContext();
     }
 
-    @Test
-    public void shouldCreateFeedbackAndSetCreationTimestamp() {
-        when(feedBackRepository.existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID)).thenReturn(false);
-        when(profileRepository.findById(PROFILE_ID)).thenReturn(Optional.of(profile));
-        when(courseRepository.findById(COURSE_ID)).thenReturn(Optional.of(course));
-        when(feedBackRepository.saveAndFlush(any(FeedBack.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        long beforeCreate = System.currentTimeMillis();
-
-        FeedBack created = feedbackService.create(
-                PROFILE_ID,
-                COURSE_ID,
-                new FeedbackForm("  Хороший курс  ", 5));
-
-        assertSame(profile, created.getProfile());
-        assertSame(course, created.getCourse());
-        assertEquals("Хороший курс", created.getDescription());
-        assertEquals(Integer.valueOf(5), created.getRating());
-        assertNotNull(created.getStartDate());
-        assertTrue(created.getStartDate().getTime() >= beforeCreate);
-        assertNull(created.getLastUpdate());
-        verify(feedBackRepository).existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID);
-        verify(profileRepository).findById(PROFILE_ID);
-        verify(courseRepository).findById(COURSE_ID);
-        verify(feedBackRepository).saveAndFlush(created);
+    private void login() {
+        CurrentProfile principal = mock(CurrentProfile.class);
+        when(principal.getId()).thenReturn(OWNER);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
     }
 
-    @Test
-    public void shouldRejectDuplicateBeforeLoadingProfileAndCourse() {
-        when(feedBackRepository.existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID)).thenReturn(true);
+    private Course course(boolean published) {
+        Course course = mock(Course.class);
+        when(course.isPublished()).thenReturn(published);
+        return course;
+    }
 
-        try {
-            feedbackService.create(PROFILE_ID, COURSE_ID, new FeedbackForm("Повторный отзыв", 4));
-            fail("DuplicateFeedbackException expected");
-        } catch (DuplicateFeedbackException expected) {
-            assertEquals("Вы уже оставили отзыв на этот курс", expected.getMessage());
+    private void allowCreate() {
+        login();
+        when(reviews.lockProfile(OWNER)).thenReturn(Optional.of(OWNER));
+        Course published = course(true);
+        when(courses.lockById(COURSE)).thenReturn(Optional.of(published));
+        when(reviews.nextRevisionId()).thenReturn(REVISION);
+        when(reviews.nextFeedbackId()).thenReturn(REVIEW);
+    }
+
+    @Test void createsOneAuthorRevisionWithoutPublishingIt() {
+        allowCreate();
+        when(reviews.insertParent(REVIEW, COURSE, OWNER, REVISION)).thenReturn(1);
+        service.create(COURSE, new FeedbackForm("  Хороший курс  ", 5));
+        verify(reviews).insertRevision(REVISION, REVIEW, OWNER, "AUTHOR", "Хороший курс", 5);
+        verify(reviews, never()).recordDecision(anyLong(), anyLong(), any(), anyLong(), any(), any());
+    }
+
+    @Test void rejectsAnExistingPairWithoutWritingAnotherRevision() {
+        allowCreate();
+        when(reviews.insertParent(REVIEW, COURSE, OWNER, REVISION)).thenReturn(0);
+        assertThrows(DuplicateFeedbackException.class,
+                () -> service.create(COURSE, new FeedbackForm("Ещё раз", 4)));
+        verify(reviews, never()).insertRevision(anyLong(), anyLong(), anyLong(), any(), any(), anyInt());
+    }
+
+    @Test void preservesOtherIntegrityErrors() {
+        allowCreate();
+        when(reviews.insertParent(REVIEW, COURSE, OWNER, REVISION))
+                .thenThrow(new DataIntegrityViolationException("other constraint"));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.create(COURSE, new FeedbackForm("Отзыв", 4)));
+    }
+
+    @Test void cannotCreateOnHiddenOrMissingCourse() {
+        login();
+        when(reviews.lockProfile(OWNER)).thenReturn(Optional.of(OWNER));
+        Course hidden = course(false);
+        when(courses.lockById(COURSE)).thenReturn(Optional.of(hidden), Optional.empty());
+        assertThrows(ResourceNotFoundException.class, () -> service.create(COURSE, new FeedbackForm("Текст", 5)));
+        assertThrows(ResourceNotFoundException.class, () -> service.create(COURSE, new FeedbackForm("Текст", 5)));
+        verify(reviews, never()).nextFeedbackId();
+    }
+
+    @Test void cannotCreateFromMissingProfile() {
+        login();
+        assertThrows(ResourceNotFoundException.class, () -> service.create(COURSE, new FeedbackForm("Текст", 5)));
+        verifyNoInteractions(courses);
+    }
+
+    @Test void rejectsInvalidTextAndRatingBeforeWriting() {
+        login();
+        for (FeedbackForm invalid : List.of(new FeedbackForm(" ", 5), new FeedbackForm("a".repeat(2001), 5),
+                new FeedbackForm("Текст", 0), new FeedbackForm("Текст", 6), new FeedbackForm("Текст", null))) {
+            assertThrows(IllegalArgumentException.class, () -> service.create(COURSE, invalid));
         }
-
-        verifyNoInteractions(profileRepository, courseRepository);
-        verify(feedBackRepository, never()).saveAndFlush(any(FeedBack.class));
+        verifyNoInteractions(reviews, courses);
     }
 
-    @Test
-    public void shouldTranslateDatabaseDuplicateRaceToDomainException() {
-        when(feedBackRepository.existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID)).thenReturn(false);
-        when(profileRepository.findById(PROFILE_ID)).thenReturn(Optional.of(profile));
-        when(courseRepository.findById(COURSE_ID)).thenReturn(Optional.of(course));
-        when(feedBackRepository.saveAndFlush(any(FeedBack.class)))
-                .thenThrow(new DataIntegrityViolationException("uq_feedback_course_profile"));
-
-        try {
-            feedbackService.create(PROFILE_ID, COURSE_ID, new FeedbackForm("Отзыв", 4));
-            fail("DuplicateFeedbackException expected");
-        } catch (DuplicateFeedbackException expected) {
-            assertTrue(expected.getCause() instanceof DataIntegrityViolationException);
-        }
+    @Test void listsAndReadsOnlyTheAuthenticatedOwnersReviews() {
+        login();
+        FeedBack own = new FeedBack();
+        when(reviews.findByIdAndProfileId(REVIEW, OWNER)).thenReturn(Optional.of(own));
+        when(reviews.findAllByProfileIdOrderByStartDateDescIdDesc(OWNER, PAGE)).thenReturn(Page.empty());
+        assertSame(own, service.findOwned(REVIEW));
+        assertTrue(service.findMyReviews(PAGE).isEmpty());
     }
 
-    @Test
-    public void shouldRejectCreateWhenProfileDoesNotExist() {
-        when(feedBackRepository.existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID)).thenReturn(false);
-        when(profileRepository.findById(PROFILE_ID)).thenReturn(Optional.empty());
-
-        try {
-            feedbackService.create(PROFILE_ID, COURSE_ID, new FeedbackForm("Отзыв", 4));
-            fail("ResourceNotFoundException expected");
-        } catch (ResourceNotFoundException expected) {
-            assertEquals("Профиль не найден", expected.getMessage());
-        }
-
-        verifyNoInteractions(courseRepository);
-        verify(feedBackRepository, never()).saveAndFlush(any(FeedBack.class));
+    @Test void otherOwnersReviewCannotBeReadEditedOrDeleted() {
+        login();
+        assertThrows(ResourceNotFoundException.class, () -> service.findOwned(REVIEW));
+        assertThrows(ResourceNotFoundException.class, () -> service.update(REVIEW, 0, new FeedbackForm("Текст", 1)));
+        assertThrows(ResourceNotFoundException.class, () -> service.delete(REVIEW, 0));
+        verify(reviews, never()).delete(any());
     }
 
-    @Test
-    public void shouldRejectCreateWhenCourseDoesNotExist() {
-        when(feedBackRepository.existsByCourseIdAndProfileId(COURSE_ID, PROFILE_ID)).thenReturn(false);
-        when(profileRepository.findById(PROFILE_ID)).thenReturn(Optional.of(profile));
-        when(courseRepository.findById(COURSE_ID)).thenReturn(Optional.empty());
-
-        try {
-            feedbackService.create(PROFILE_ID, COURSE_ID, new FeedbackForm("Отзыв", 4));
-            fail("ResourceNotFoundException expected");
-        } catch (ResourceNotFoundException expected) {
-            assertEquals("Курс не найден", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).saveAndFlush(any(FeedBack.class));
+    @Test void guestCannotListPrivateReviewsOrCreateAReview() {
+        assertThrows(AccessDeniedException.class, () -> service.findMyReviews(PAGE));
+        assertThrows(AccessDeniedException.class, () -> service.create(COURSE, new FeedbackForm("Текст", 5)));
+        verifyNoInteractions(reviews, courses);
     }
 
-    @Test
-    public void shouldFindFeedbackOwnedByCurrentProfile() {
-        FeedBack feedback = feedbackWithDates();
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID))
-                .thenReturn(Optional.of(feedback));
-
-        FeedBack found = feedbackService.findOwned(PROFILE_ID, FEEDBACK_ID);
-
-        assertSame(feedback, found);
-        verify(feedBackRepository).findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID);
+    @Test void authorEditCreatesAPendingRevisionAndPreservesThePublishedOne() {
+        login();
+        FeedBack review = new FeedBack();
+        FeedbackRevision previous = new FeedbackRevision();
+        FeedbackRevision next = new FeedbackRevision();
+        ReflectionTestUtils.setField(review, "publishedRevision", previous);
+        when(reviews.lockOwned(REVIEW, OWNER)).thenReturn(Optional.of(review));
+        when(reviews.nextRevisionId()).thenReturn(REVISION);
+        when(reviews.revision(REVISION)).thenReturn(next);
+        service.update(REVIEW, 0, new FeedbackForm(" Новый текст ", 2));
+        assertSame(next, review.getProposedRevision());
+        assertSame(previous, review.getPublishedRevision());
+        assertEquals(ModerationStatus.PENDING, review.getModerationStatus());
+        assertNotNull(review.getLastUpdate());
+        verify(reviews).insertRevision(REVISION, REVIEW, OWNER, "AUTHOR", "Новый текст", 2);
     }
 
-    @Test
-    public void shouldNotExposeFeedbackOwnedByAnotherProfile() {
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, OTHER_PROFILE_ID))
-                .thenReturn(Optional.empty());
-
-        try {
-            feedbackService.findOwned(OTHER_PROFILE_ID, FEEDBACK_ID);
-            fail("ResourceNotFoundException expected");
-        } catch (ResourceNotFoundException expected) {
-            assertEquals("Отзыв не найден", expected.getMessage());
-        }
+    @Test void staleOwnerEditOrDeletionCannotChangeTheRecord() {
+        login();
+        when(reviews.lockOwned(REVIEW, OWNER)).thenReturn(Optional.of(new FeedBack()));
+        assertThrows(ModerationConflictException.class, () -> service.update(REVIEW, 99, new FeedbackForm("Текст", 1)));
+        assertThrows(ModerationConflictException.class, () -> service.delete(REVIEW, 99));
+        verify(reviews, never()).nextRevisionId();
+        verify(reviews, never()).delete(any());
     }
 
-    @Test
-    public void shouldUpdateOwnedFeedbackAndPreserveCreationTimestamp() {
-        FeedBack feedback = feedbackWithDates();
-        Timestamp originalStartDate = feedback.getStartDate();
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID))
-                .thenReturn(Optional.of(feedback));
-        when(feedBackRepository.save(feedback)).thenReturn(feedback);
-        long beforeUpdate = System.currentTimeMillis();
-
-        FeedBack updated = feedbackService.update(
-                PROFILE_ID,
-                FEEDBACK_ID,
-                new FeedbackForm("  Обновлённый отзыв  ", 3));
-
-        assertSame(feedback, updated);
-        assertEquals("Обновлённый отзыв", updated.getDescription());
-        assertEquals(Integer.valueOf(3), updated.getRating());
-        assertSame(originalStartDate, updated.getStartDate());
-        assertNotNull(updated.getLastUpdate());
-        assertTrue(updated.getLastUpdate().getTime() >= beforeUpdate);
-        verify(feedBackRepository).save(feedback);
+    @Test void currentOwnerCanDeleteTheParent() {
+        login();
+        FeedBack review = new FeedBack();
+        when(reviews.lockOwned(REVIEW, OWNER)).thenReturn(Optional.of(review));
+        service.delete(REVIEW, 0);
+        verify(reviews).delete(review);
     }
 
-    @Test
-    public void shouldNotUpdateFeedbackOwnedByAnotherProfile() {
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, OTHER_PROFILE_ID))
-                .thenReturn(Optional.empty());
-
-        try {
-            feedbackService.update(
-                    OTHER_PROFILE_ID,
-                    FEEDBACK_ID,
-                    new FeedbackForm("Чужое изменение", 1));
-            fail("ResourceNotFoundException expected");
-        } catch (ResourceNotFoundException expected) {
-            assertEquals("Отзыв не найден", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).save(any(FeedBack.class));
-    }
-
-    @Test
-    public void shouldDeleteOwnedFeedback() {
-        FeedBack feedback = feedbackWithDates();
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID))
-                .thenReturn(Optional.of(feedback));
-
-        feedbackService.delete(PROFILE_ID, FEEDBACK_ID);
-
-        verify(feedBackRepository).delete(feedback);
-    }
-
-    @Test
-    public void shouldNotDeleteFeedbackOwnedByAnotherProfile() {
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, OTHER_PROFILE_ID))
-                .thenReturn(Optional.empty());
-
-        try {
-            feedbackService.delete(OTHER_PROFILE_ID, FEEDBACK_ID);
-            fail("ResourceNotFoundException expected");
-        } catch (ResourceNotFoundException expected) {
-            assertEquals("Отзыв не найден", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).delete(any(FeedBack.class));
-    }
-
-    @Test
-    public void shouldRejectBlankDescriptionAtServiceBoundary() {
-        FeedBack feedback = feedbackWithDates();
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID))
-                .thenReturn(Optional.of(feedback));
-
-        try {
-            feedbackService.update(PROFILE_ID, FEEDBACK_ID, new FeedbackForm("   ", 5));
-            fail("IllegalArgumentException expected");
-        } catch (IllegalArgumentException expected) {
-            assertEquals("Текст отзыва не может быть пустым", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).save(any(FeedBack.class));
-    }
-
-    @Test
-    public void shouldRejectTooLongDescriptionAtServiceBoundary() {
-        try {
-            feedbackService.create(
-                    PROFILE_ID,
-                    COURSE_ID,
-                    new FeedbackForm(repeat('a', 2001), 5));
-            fail("IllegalArgumentException expected");
-        } catch (IllegalArgumentException expected) {
-            assertEquals("Отзыв не должен превышать 2000 символов", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).saveAndFlush(any(FeedBack.class));
-    }
-
-    @Test
-    public void shouldRejectMissingRatingAtServiceBoundary() {
-        try {
-            feedbackService.create(PROFILE_ID, COURSE_ID, new FeedbackForm("Отзыв", null));
-            fail("IllegalArgumentException expected");
-        } catch (IllegalArgumentException expected) {
-            assertEquals("Выберите оценку", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).saveAndFlush(any(FeedBack.class));
-        verifyNoInteractions(profileRepository, courseRepository);
-    }
-
-    @Test
-    public void shouldRejectRatingOutsideRangeAtServiceBoundary() {
-        FeedBack feedback = feedbackWithDates();
-        when(feedBackRepository.findByIdAndProfileId(FEEDBACK_ID, PROFILE_ID))
-                .thenReturn(Optional.of(feedback));
-
-        try {
-            feedbackService.update(PROFILE_ID, FEEDBACK_ID, new FeedbackForm("Отзыв", 6));
-            fail("IllegalArgumentException expected");
-        } catch (IllegalArgumentException expected) {
-            assertEquals("Оценка должна быть от 1 до 5", expected.getMessage());
-        }
-
-        verify(feedBackRepository, never()).save(any(FeedBack.class));
-    }
-
-    @Test
-    public void shouldBuildCourseRatingSummaryFromSingleRepositoryQuery() {
-        CourseRatingProjection projection = org.mockito.Mockito.mock(CourseRatingProjection.class);
-        when(projection.getAverage()).thenReturn(4.25d);
-        when(projection.getCount()).thenReturn(4L);
-        when(feedBackRepository.findRatingSummaryByCourseId(COURSE_ID)).thenReturn(projection);
-
-        net.os.goodcourses.model.CourseRatingSummary summary =
-                feedbackService.getCourseRatingSummary(COURSE_ID);
-
-        assertEquals(Double.valueOf(4.25d), summary.getAverage());
-        assertEquals(4L, summary.getCount());
-        assertTrue(summary.hasRatings());
-        verify(feedBackRepository).findRatingSummaryByCourseId(COURSE_ID);
-    }
-
-    @Test
-    public void shouldReturnEmptyCourseRatingSummaryWhenRepositoryHasNoProjection() {
-        when(feedBackRepository.findRatingSummaryByCourseId(COURSE_ID)).thenReturn(null);
-
-        net.os.goodcourses.model.CourseRatingSummary summary =
-                feedbackService.getCourseRatingSummary(COURSE_ID);
-
-        assertNull(summary.getAverage());
-        assertEquals(0L, summary.getCount());
-        assertTrue(!summary.hasRatings());
-    }
-
-    private FeedBack feedbackWithDates() {
-        FeedBack feedback = new FeedBack();
-        feedback.setProfile(profile);
-        feedback.setCourse(course);
-        feedback.setDescription("Исходный отзыв");
-        feedback.setStartDate(Timestamp.valueOf("2026-01-01 10:00:00"));
-        return feedback;
-    }
-
-    private String repeat(char value, int count) {
-        StringBuilder result = new StringBuilder(count);
-        for (int i = 0; i < count; i++) {
-            result.append(value);
-        }
-        return result.toString();
+    @Test void publicCardSelectsPublishedRevisionsAndChecksOwnershipIndependently() {
+        login();
+        PublicCourseHeader header = mock(PublicCourseHeader.class);
+        when(courses.findPublishedById(COURSE)).thenReturn(Optional.of(header));
+        when(reviews.publishedForCourse(COURSE, PAGE)).thenReturn(Page.empty());
+        CourseRatingProjection totals = mock(CourseRatingProjection.class);
+        when(reviews.findRatingSummaryByCourseId(COURSE)).thenReturn(totals);
+        when(totals.getAverage()).thenReturn(null);
+        when(totals.getCount()).thenReturn(0L);
+        when(reviews.existsByCourseIdAndProfileId(COURSE, OWNER)).thenReturn(true);
+        FeedbackService.CourseCard card = service.readCard(COURSE, PAGE);
+        assertTrue(card.reviews().isEmpty());
+        assertTrue(card.hasReview());
+        assertNull(card.rating().getAverage());
+        assertEquals(0, card.rating().getCount());
     }
 }

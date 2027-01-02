@@ -23,6 +23,7 @@ services:
         BUILD_PROFILE: docker
     environment:
       REMEMBER_ME_KEY: ${REMEMBER_ME_KEY:-goodcourses-local-development-only}
+      COURSE_MODERATOR_PROFILE_ID: ${COURSE_MODERATOR_PROFILE_ID:-}
       DB_PASSWORD: ${DB_PASSWORD:-goodcourses-local-only}
       APP_HOST: http://localhost:8888
     ports:

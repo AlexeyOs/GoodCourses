@@ -15,6 +15,8 @@ public class CurrentProfile extends User {
 	private static final long serialVersionUID = 3850489832510630519L;
 	private static final String NO_LOCAL_PASSWORD = "{external-only}";
 	private final Long id;
+	// A deserialized session from before the migration has no credential version.
+	private final Long sessionVersion;
 	private final String fullName;
 
 	public CurrentProfile(Profile profile) {
@@ -22,11 +24,16 @@ public class CurrentProfile extends User {
 				true, true, true, true,
 				Collections.singleton(new SimpleGrantedAuthority(Constants.USER)));
 		this.id = profile.getId();
+		this.sessionVersion = profile.getSessionVersion();
 		this.fullName = profile.getFullName();
 	}
 
 	public Long getId() {
 		return id;
+	}
+
+	public Long getSessionVersion() {
+		return sessionVersion;
 	}
 	
 	public String getFullName() {

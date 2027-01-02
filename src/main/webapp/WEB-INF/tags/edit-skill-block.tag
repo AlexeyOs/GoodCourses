@@ -12,7 +12,7 @@
 		<input type="hidden" name="items[${index }].id" value="${skill.id }" />
 		<select name="items[${index }].category" class="form-control">
 			<c:forEach var="category" items="${skillCategories }">
-				<option value="${category.category }" ${category.category == skill.category ? ' selected="selected"' : ''}>${category.category }</option>
+				<option value="<c:out value='${category.category}' />" ${category.category == skill.category ? ' selected="selected"' : ''}><c:out value="${category.category}" /></option>
 			</c:forEach>
 		</select>
 	</div>
@@ -20,7 +20,7 @@
 		<button type="button" class="close js-remove-skill" aria-label="Удалить навык">
 			<span aria-hidden="true">&times;</span>
 		</button>
-		<textarea name="items[${index }].value" class="form-control pull-right" required="required" rows="2">${skill.value }</textarea>
+		<textarea name="items[${index }].value" class="form-control pull-right" required="required" rows="2"><c:out value="${skill.value}" /></textarea>
 	</div>
 </div>
 <div class="row skill-delim" >

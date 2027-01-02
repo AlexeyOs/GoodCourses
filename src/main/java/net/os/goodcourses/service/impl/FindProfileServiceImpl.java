@@ -50,7 +50,6 @@ public class FindProfileServiceImpl implements FindProfileService, UserDetailsSe
 		Iterable<Profile> all = profileRepository.findAll();
 		for (Profile p : all) {
 			p.getSkills().size();
-			p.getCourses().size();
 		}
 		return all;
 	}

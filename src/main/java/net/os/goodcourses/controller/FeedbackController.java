@@ -3,7 +3,6 @@ package net.os.goodcourses.controller;
 import net.os.goodcourses.exception.DuplicateFeedbackException;
 import net.os.goodcourses.form.FeedbackForm;
 import net.os.goodcourses.service.FeedbackService;
-import net.os.goodcourses.util.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
@@ -32,7 +31,8 @@ public class FeedbackController {
         }
 
         try {
-            feedbackService.create(SecurityUtil.getCurrentIdProfile(), courseId, form);
+            feedbackService.create(courseId, form);
+            redirectAttributes.addFlashAttribute("feedbackSubmitted", true);
         } catch (DuplicateFeedbackException exception) {
             bindingResult.rejectValue("description", "feedback.duplicate", exception.getMessage());
             preserveFormErrors(form, bindingResult, redirectAttributes);

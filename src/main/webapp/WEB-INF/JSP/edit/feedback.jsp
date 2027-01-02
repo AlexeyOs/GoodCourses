@@ -11,6 +11,7 @@
             <c:if test="${not empty feedback.course.author}"> — <c:out value="${feedback.course.author}" /></c:if>
         </p>
         <form:form action="${pageContext.request.contextPath}/my-reviews/${feedback.id}/edit" method="post" modelAttribute="feedbackForm">
+            <input type="hidden" name="expectedVersion" value="${feedback.version}" />
             <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}" />
             <div class="form-group">
                 <form:label path="rating">Оценка курса</form:label>
@@ -32,7 +33,7 @@
                 <small class="form-text text-muted">Не более 2000 символов.</small>
             </div>
             <div class="edit-feedback-actions">
-                <button class="btn btn-primary" type="submit">Сохранить</button>
+                <button class="btn btn-primary" type="submit">Отправить на модерацию</button>
                 <a class="btn btn-secondary" href="${pageContext.request.contextPath}/my-reviews">Отмена</a>
             </div>
         </form:form>

@@ -8,7 +8,7 @@
         </div>
         <div class="card-body">
             <p>Предмет: <c:out value="${course.subjectOfStudy}" /></p>
-            <button  onclick="window.location.href='/course/${course.id}'" class="btn btn-primary pull-right">Подробнее</button>
+            <a href="${pageContext.request.contextPath}/course/${course.id}" class="btn btn-primary pull-right">Подробнее</a>
         </div>
     </div>
 </c:forEach>

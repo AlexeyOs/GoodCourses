@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import net.os.goodcourses.exception.CantCompleteClientRequestException;
-import net.os.goodcourses.repository.storage.CourseRepository;
 import net.os.goodcourses.repository.storage.ProfileRepository;
 import net.os.goodcourses.repository.storage.SkillCategoryRepository;
 import org.slf4j.Logger;
@@ -27,7 +26,6 @@ import net.os.goodcourses.entity.Profile;
 import net.os.goodcourses.entity.PasswordState;
 import net.os.goodcourses.entity.Skill;
 import net.os.goodcourses.entity.SkillCategory;
-import net.os.goodcourses.entity.Course;
 import net.os.goodcourses.form.SignUpForm;
 import net.os.goodcourses.service.EditProfileService;
 import net.os.goodcourses.service.PasswordService;
@@ -42,9 +40,6 @@ public class EditProfileServiceImpl implements EditProfileService {
 
 	@Autowired
 	private SkillCategoryRepository skillCategoryRepository;
-
-	@Autowired
-	private CourseRepository courseRepository;
 
 	@Autowired
 	private PasswordService passwordService;
@@ -112,40 +107,8 @@ public class EditProfileServiceImpl implements EditProfileService {
 	}
 
 	@Override
-	@Transactional(readOnly = true)
-	public List<Course> listCourses(long idProfile) {
-		return new ArrayList<>(profileRepository.findById(idProfile)
-				.orElseThrow(() -> new CantCompleteClientRequestException("Profile not found"))
-				.getCourses());
-	}
-
-	@Override
 	public List<SkillCategory> listSkillCategories() {
 		return skillCategoryRepository.findAll(Sort.by(Sort.Direction.ASC, "id"));
-	}
-
-	@Override
-	public List<Course> listAvailableCourses() {
-		return courseRepository.findByVisibleOrderByIdAsc(true);
-	}
-
-	@Override
-	@Transactional
-	public void updateCourses(long idProfile, List<Long> courseIds) {
-		Profile profile = profileRepository.findById(idProfile)
-				.orElseThrow(() -> new CantCompleteClientRequestException("Profile not found"));
-		Set<Long> requestedIds = new HashSet<>(courseIds == null ? Collections.emptyList() : courseIds);
-		List<Course> selectedCourses = new ArrayList<>();
-		for (Course course : listAvailableCourses()) {
-			if (requestedIds.remove(course.getId())) {
-				selectedCourses.add(course);
-			}
-		}
-		if (!requestedIds.isEmpty()) {
-			throw new CantCompleteClientRequestException("Unknown or unavailable course");
-		}
-		profile.setCourses(selectedCourses);
-		profileRepository.save(profile);
 	}
 
 	@Override

@@ -18,6 +18,7 @@ import net.os.goodcourses.model.CurrentProfile;
  *
  */
 public final class SecurityUtil {
+	public static final String MODERATOR_RETURN_TO = "goodcourses.moderation.returnTo";
 	private static final SecurityContextRepository SECURITY_CONTEXT_REPOSITORY =
 			new HttpSessionSecurityContextRepository();
 

@@ -15,9 +15,9 @@
 		<c:out value="${profile.fullName}" />
 	</h1>
 	<h6 class="text-center">
-		<strong>${profile.city}</strong>
+		<strong><c:out value="${profile.city}"/></strong>
 	</h6>
 	<div class="list-group">
-		<a class="list-group-item" href="mailto:richard-hendricks@gmail.com"><i class="fa fa-envelope"></i> ${profile.email}</a>
+		<a class="list-group-item" href="mailto:<c:out value='${profile.email}'/>"><i class="fa fa-envelope"></i> <c:out value="${profile.email}"/></a>
 	</div>
 </div>

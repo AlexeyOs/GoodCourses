@@ -3,7 +3,8 @@ package net.os.goodcourses.controller;
 import net.os.goodcourses.entity.FeedBack;
 import net.os.goodcourses.form.FeedbackForm;
 import net.os.goodcourses.service.FeedbackService;
-import net.os.goodcourses.util.SecurityUtil;
+import net.os.goodcourses.exception.ModerationConflictException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,7 +35,6 @@ public class MyReviewsController {
                        Model model) {
         int safePageNumber = Math.max(pageNumber, 0);
         Page<FeedBack> reviews = feedbackService.findMyReviews(
-                SecurityUtil.getCurrentIdProfile(),
                 PageRequest.of(safePageNumber, PAGE_SIZE));
         model.addAttribute("reviews", reviews);
         model.addAttribute("page", reviews);
@@ -43,32 +43,37 @@ public class MyReviewsController {
 
     @GetMapping("/my-reviews/{id}/edit")
     public String edit(@PathVariable("id") long feedbackId, Model model) {
-        FeedBack feedback = feedbackService.findOwned(
-                SecurityUtil.getCurrentIdProfile(), feedbackId);
+        FeedBack feedback = feedbackService.findOwned(feedbackId);
         model.addAttribute("feedback", feedback);
-        model.addAttribute("feedbackForm", new FeedbackForm(feedback.getDescription(), feedback.getRating()));
+        model.addAttribute("feedbackForm", new FeedbackForm(
+                feedback.getProposedRevision().getDescription(), feedback.getProposedRevision().getRating()));
         return "edit/feedback";
     }
 
     @PostMapping("/my-reviews/{id}/edit")
     public String update(@PathVariable("id") long feedbackId,
+                         @RequestParam("expectedVersion") long expectedVersion,
                          @Valid @ModelAttribute("feedbackForm") FeedbackForm form,
                          BindingResult bindingResult,
-                         Model model) {
-        long profileId = SecurityUtil.getCurrentIdProfile();
-        FeedBack feedback = feedbackService.findOwned(profileId, feedbackId);
+                         Model model, RedirectAttributes redirect) {
         if (bindingResult.hasErrors()) {
+            FeedBack feedback = feedbackService.findOwned(feedbackId);
+            if (feedback.getVersion() != expectedVersion) {
+                throw new ModerationConflictException("Данные изменились. Откройте актуальную карточку.");
+            }
             model.addAttribute("feedback", feedback);
             return "edit/feedback";
         }
 
-        feedbackService.update(profileId, feedbackId, form);
+        feedbackService.update(feedbackId, expectedVersion, form);
+        redirect.addFlashAttribute("feedbackSubmitted", true);
         return "redirect:/my-reviews";
     }
 
     @PostMapping("/my-reviews/{id}/delete")
-    public String delete(@PathVariable("id") long feedbackId) {
-        feedbackService.delete(SecurityUtil.getCurrentIdProfile(), feedbackId);
+    public String delete(@PathVariable("id") long feedbackId,
+                         @RequestParam("expectedVersion") long expectedVersion) {
+        feedbackService.delete(feedbackId, expectedVersion);
         return "redirect:/my-reviews";
     }
 }
